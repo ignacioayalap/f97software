@@ -455,7 +455,7 @@ img {
   position: relative;
   max-width: none;
   margin: 0;
-  padding: 10px clamp(24px, 5vw, 64px);
+  padding: 16px clamp(24px, 5vw, 64px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -524,7 +524,7 @@ img {
 
 .nav__logo {
   display: block;
-  height: 64px;
+  height: 40px;
   width: auto;
   transition: filter .25s ease;
 }
@@ -1700,7 +1700,7 @@ img {
 
 @media (max-width:768px) {
   .nav__logo {
-    height: 52px;
+    height: 34px;
   }
 
   .nav__toggle {
@@ -1709,7 +1709,7 @@ img {
 
   .nav__links {
     position: fixed;
-    top: 76px;
+    top: 72px;
     left: 16px;
     right: 16px;
     flex-direction: column;
