@@ -34,6 +34,34 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  /* ---------- Nav: Clic en el logo para scroll suave al inicio ---------- */
+  const topLinks = document.querySelectorAll('.nav__brand, a[href="#top"]');
+  topLinks.forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+
+      window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: 'smooth'
+      });
+
+      // Si el menú móvil estaba abierto, cerrarlo
+      if (links && links.classList.contains('open')) {
+        links.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', 'Abrir menú');
+      }
+
+      // Remover cualquier hash de la URL limpiamente sin salto brusco
+      if (window.location.hash) {
+        try {
+          history.pushState(null, '', window.location.pathname + window.location.search);
+        } catch (_) {}
+      }
+    });
+  });
+
   // Cerrar el menú al tocar fuera o presionar Escape
   document.addEventListener('click', function (e) {
     if (links.classList.contains('open') && !links.contains(e.target) && !toggle.contains(e.target)) {
