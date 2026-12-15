@@ -904,8 +904,11 @@ img {
 }
 
 /* Escalar los últimos dos logos que visualmente se ven más pequeños */
+.client:nth-child(3) {
+  background: #fff;
+}
 .client:nth-child(3) .client__logo {
-  transform: scale(1.6);
+  max-height: 140px;
 }
 .client:nth-child(4) .client__logo {
   transform: scale(1.3);
