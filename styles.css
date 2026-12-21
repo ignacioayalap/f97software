@@ -523,7 +523,8 @@ img {
 }
 
 .nav__logo {
-  height: 34px;
+  display: block;
+  height: 40px;
   width: auto;
   transition: filter .25s ease;
 }
@@ -1640,6 +1641,10 @@ img {
 }
 
 @media (max-width:768px) {
+  .nav__logo {
+    height: 34px;
+  }
+
   .nav__toggle {
     display: flex
   }
