@@ -1230,17 +1230,8 @@ img {
 .cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: minmax(260px, auto);
   gap: 22px
 }
-
-/* Bento Box Grid para 6 tarjetas */
-.card:nth-child(1) { grid-column: span 2; }
-.card:nth-child(2) { grid-column: span 1; }
-.card:nth-child(3) { grid-column: span 1; grid-row: span 2; }
-.card:nth-child(4) { grid-column: span 2; }
-.card:nth-child(5) { grid-column: span 2; }
-.card:nth-child(6) { grid-column: span 1; }
 
 .card {
   position: relative;
@@ -1252,7 +1243,7 @@ img {
   transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s var(--ease);
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 /* Borde degradado Cian (#03a9f4) a Rosa/Violeta (#f441a5) */
@@ -1311,33 +1302,12 @@ img {
   border-color: transparent;
 }
 
-.card__icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 15px;
-  margin-bottom: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(140deg, var(--navy), var(--navy-800));
-  box-shadow: 0 10px 24px -10px rgba(25, 38, 80, .6);
-}
 
-.card__icon svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: var(--gold-soft);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round
-}
 
 .card h3 {
   font-size: 1.2rem;
   color: var(--ink);
   margin-bottom: 10px;
-  margin-top: auto;
 }
 
 .card p {
@@ -1349,15 +1319,8 @@ img {
 .audience {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: minmax(240px, auto);
   gap: 22px
 }
-
-/* Bento Box Grid para 4 tarjetas */
-.aud:nth-child(1) { grid-column: span 2; grid-row: span 2; }
-.aud:nth-child(2) { grid-column: span 2; }
-.aud:nth-child(3) { grid-column: span 1; }
-.aud:nth-child(4) { grid-column: span 1; }
 
 .aud {
   position: relative;
@@ -1368,23 +1331,11 @@ img {
   border: 1px solid var(--surface-border);
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: flex-start;
   transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s var(--ease);
 }
 
-.aud__ico {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-  background: linear-gradient(140deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
-  border: 1px solid rgba(255,255,255,0.1);
-  margin-bottom: 16px;
-  margin-top: auto;
-}
+
 
 .aud h3 {
   font-size: 1.16rem;
@@ -1669,21 +1620,9 @@ img {
     gap: 20px
   }
 
-  .card,
-  .card:nth-child(n) {
-    grid-column: auto;
-    grid-row: auto
-  }
-
   .audience {
     grid-template-columns: repeat(2, 1fr);
     gap: 20px
-  }
-
-  .aud,
-  .aud:nth-child(n) {
-    grid-column: auto;
-    grid-row: auto
   }
 
   .team {
@@ -1781,15 +1720,6 @@ img {
   .clients {
     grid-template-columns: 1fr !important;
     gap: 18px
-  }
-
-  .card,
-  .card:nth-child(n),
-  .aud,
-  .aud:nth-child(n) {
-    grid-column: auto !important;
-    grid-row: auto !important;
-    min-height: auto
   }
 
   .card,
@@ -2014,3 +1944,23 @@ body.screenshot-protect {
     overflow: hidden !important;
   }
 }
+
+/* ===== Tarjetas visuales: ilustración + frase corta ===== */
+.card__art,
+.aud__art {
+  border-radius: 12px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, .14), rgba(129, 140, 248, .05) 55%, transparent 80%), rgba(2, 6, 23, .35);
+  border: 1px solid rgba(255, 255, 255, .06);
+  overflow: hidden;
+}
+.card__art { height: 132px; padding: 10px 14px; }
+.aud__art { height: 150px; padding: 10px; }
+.card__art svg, .aud__art svg {
+  width: 100%;
+  height: 100%;
+}
+.card p, .aud p { margin-bottom: 0; }
