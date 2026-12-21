@@ -1951,3 +1951,43 @@ body.screenshot-protect {
     overflow: hidden !important;
   }
 }
+
+/* ===== Tarjetas visuales: ilustración + frase corta + chips ===== */
+.card__art,
+.aud__art {
+  border-radius: 12px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, .14), rgba(129, 140, 248, .05) 55%, transparent 80%), rgba(2, 6, 23, .35);
+  border: 1px solid rgba(255, 255, 255, .06);
+  overflow: hidden;
+}
+.card__art { height: 132px; padding: 10px 14px; }
+.aud__art { height: 150px; padding: 10px; }
+.card__art svg, .aud__art svg { width: 100%; height: 100%; transition: transform .5s var(--ease); }
+.card:hover .card__art svg, .aud:hover .aud__art svg { transform: scale(1.06); }
+.card p, .aud p { margin-bottom: 14px; }
+.chips {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips li {
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  letter-spacing: .02em;
+  color: var(--gold-soft);
+  background: rgba(56, 189, 248, .08);
+  border: 1px solid rgba(56, 189, 248, .22);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card__art svg, .aud__art svg { transition: none; }
+  .card:hover .card__art svg, .aud:hover .aud__art svg { transform: none; }
+}
