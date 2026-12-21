@@ -499,9 +499,37 @@ img {
   z-index: 2;
 }
 
+.nav__brand {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform .25s var(--ease), opacity .25s ease;
+}
+
+.nav__brand:hover {
+  transform: translateY(-1px) scale(1.02);
+  opacity: .95;
+}
+
+.nav__brand:active {
+  transform: scale(0.98);
+}
+
+.nav__brand:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
 .nav__logo {
   height: 34px;
-  width: auto
+  width: auto;
+  transition: filter .25s ease;
+}
+
+.nav__brand:hover .nav__logo {
+  filter: drop-shadow(0 2px 10px rgba(56, 189, 248, 0.45));
 }
 
 .nav__links {
@@ -1273,27 +1301,7 @@ img {
   border-color: transparent;
 }
 
-.card__icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 15px;
-  margin-bottom: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(140deg, var(--navy), var(--navy-800));
-  box-shadow: 0 10px 24px -10px rgba(25, 38, 80, .6);
-}
 
-.card__icon svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: var(--gold-soft);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round
-}
 
 .card h3 {
   font-size: 1.2rem;
@@ -1326,27 +1334,7 @@ img {
   transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s var(--ease);
 }
 
-.aud__ico {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(140deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
-  border: 1px solid rgba(255,255,255,0.1);
-  margin-bottom: 16px;
-}
 
-.aud__ico svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: var(--gold-soft);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round
-}
 
 .aud h3 {
   font-size: 1.16rem;
