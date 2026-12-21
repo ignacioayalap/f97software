@@ -1952,7 +1952,7 @@ body.screenshot-protect {
   }
 }
 
-/* ===== Tarjetas visuales: ilustración + frase corta + chips ===== */
+/* ===== Tarjetas visuales: ilustración + frase corta ===== */
 .card__art,
 .aud__art {
   border-radius: 12px;
@@ -1966,28 +1966,29 @@ body.screenshot-protect {
 }
 .card__art { height: 132px; padding: 10px 14px; }
 .aud__art { height: 150px; padding: 10px; }
-.card__art svg, .aud__art svg { width: 100%; height: 100%; transition: transform .5s var(--ease); }
-.card:hover .card__art svg, .aud:hover .aud__art svg { transform: scale(1.06); }
-.card p, .aud p { margin-bottom: 14px; }
-.chips {
-  list-style: none;
-  margin: auto 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.card__art svg, .aud__art svg {
+  width: 100%;
+  height: 100%;
+  transform-origin: center;
+  animation: f97-latido 3s ease-in-out infinite;
 }
-.chips li {
-  font-family: var(--font-mono);
-  font-size: .7rem;
-  letter-spacing: .02em;
-  color: var(--gold-soft);
-  background: rgba(56, 189, 248, .08);
-  border: 1px solid rgba(56, 189, 248, .22);
-  border-radius: 999px;
-  padding: 3px 10px;
+/* Cada tarjeta late en un momento distinto */
+.card:nth-child(2) .card__art svg, .aud:nth-child(2) .aud__art svg { animation-delay: -.5s; }
+.card:nth-child(3) .card__art svg, .aud:nth-child(3) .aud__art svg { animation-delay: -1s; }
+.card:nth-child(4) .card__art svg, .aud:nth-child(4) .aud__art svg { animation-delay: -1.5s; }
+.card:nth-child(5) .card__art svg { animation-delay: -2s; }
+.card:nth-child(6) .card__art svg { animation-delay: -2.5s; }
+.card:hover .card__art svg, .aud:hover .aud__art svg { animation-duration: 1.4s; }
+.card p, .aud p { margin-bottom: 0; }
+
+/* Latido doble + brillo que respira */
+@keyframes f97-latido {
+  0%, 100% { transform: scale(1);    filter: drop-shadow(0 0 2px rgba(56, 189, 248, .25)); }
+  14%      { transform: scale(1.07); filter: drop-shadow(0 0 11px rgba(56, 189, 248, .8)); }
+  28%      { transform: scale(1);    filter: drop-shadow(0 0 4px rgba(129, 140, 248, .4)); }
+  42%      { transform: scale(1.045); filter: drop-shadow(0 0 9px rgba(129, 140, 248, .65)); }
+  70%      { transform: scale(1);    filter: drop-shadow(0 0 2px rgba(56, 189, 248, .25)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card__art svg, .aud__art svg { transition: none; }
-  .card:hover .card__art svg, .aud:hover .aud__art svg { transform: none; }
+  .card__art svg, .aud__art svg { animation: none; filter: drop-shadow(0 0 5px rgba(56, 189, 248, .4)); }
 }
