@@ -1,3 +1,8 @@
+/* Mientras se scrollea, los fondos animados quedan quietos: todo el trabajo va al scroll */
+let f97LastScroll = -1000;
+window.addEventListener('scroll', function () { f97LastScroll = performance.now(); }, { passive: true });
+function f97Scrolling() { return performance.now() - f97LastScroll < 140; }
+
 document.addEventListener('DOMContentLoaded', function () {
 
   /* ---------- 0. Nav: estado al hacer scroll ---------- */
@@ -5,15 +10,31 @@ document.addEventListener('DOMContentLoaded', function () {
   const navFill = document.querySelector('.nav__fill');
   const navStars = document.getElementById('navStars');
   const NAV_THRESHOLD = 200; // px de scroll hasta el color pleno
-  const onScroll = function () {
-    if (window.scrollY > 20) nav.classList.add('scrolled');
-    else nav.classList.remove('scrolled');
-    const p = Math.max(0, Math.min(1, window.scrollY / NAV_THRESHOLD)).toFixed(3);
-    if (navFill) navFill.style.opacity = p;
-    if (navStars) navStars.style.opacity = p;
+  let lastScrolled = null;
+  let lastNavOpacity = '';
+  let scrollTicking = false;
+  const applyScroll = function () {
+    scrollTicking = false;
+    const y = window.scrollY;
+    const isScrolled = y > 20;
+    if (isScrolled !== lastScrolled) {
+      lastScrolled = isScrolled;
+      nav.classList.toggle('scrolled', isScrolled);
+    }
+    const p = Math.max(0, Math.min(1, y / NAV_THRESHOLD)).toFixed(2);
+    if (p !== lastNavOpacity) {
+      lastNavOpacity = p;
+      if (navFill) navFill.style.opacity = p;
+      if (navStars) navStars.style.opacity = p;
+    }
   };
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
+  applyScroll();
+  window.addEventListener('scroll', function () {
+    if (!scrollTicking) {
+      scrollTicking = true;
+      requestAnimationFrame(applyScroll);
+    }
+  }, { passive: true });
 
   /* ---------- 1. Menú móvil ---------- */
   const toggle = document.getElementById('navToggle');
@@ -155,7 +176,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   /* ---------- 3. Animaciones al hacer scroll ---------- */
   const revealTargets = document.querySelectorAll(
-    '.feature, .card, .aud, .dev, .quote, .section__head, .client'
+    '.card, .aud, .dev, .section__head, .client'
   );
   revealTargets.forEach(function (el) { el.classList.add('reveal'); });
 
@@ -183,285 +204,382 @@ document.addEventListener('DOMContentLoaded', function () {
   const canvas = document.getElementById('constellationCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  
-  let width, height;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let width = 0, height = 0;
   let particles = [];
-  const maxParticles = 75; // Número de nodos (estrellas)
-  const connectionDistance = 100; // Distancia máxima para conectar nodos entre sí
-  const mouseConnectionDistance = 160; // Radio de alcance del cursor
-  
-  let mouse = { x: null, y: null };
-  
+  const connectionDistance = 100;
+  const connDistSq = connectionDistance * connectionDistance;
+  const mouseConnectionDistance = 160;
+  const mouseDistSq = mouseConnectionDistance * mouseConnectionDistance;
+  const mouse = { x: null, y: null };
+  const BUCKETS = 4;
+
+  function getMaxParticles() {
+    return window.innerWidth < 768 ? 34 : 52;
+  }
+
   function resize() {
-    // Manejar densidad de píxeles (Retina displays) para que no se vea borroso
     const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     width = rect.width;
     height = rect.height;
   }
-  
-  window.addEventListener('resize', resize);
-  
-  class Particle {
-    constructor() {
-      this.x = Math.random() * width;
-      this.y = Math.random() * height;
-      this.vx = (Math.random() - 0.5) * 0.7; // Velocidad X
-      this.vy = (Math.random() - 0.5) * 0.7; // Velocidad Y
-      this.radius = Math.random() * 1.5 + 0.8; // Tamaño del nodo
-    }
-    
-    update() {
-      this.x += this.vx;
-      this.y += this.vy;
-      
-      // Rebote suave en los bordes del canvas
-      if (this.x < 0 || this.x > width) this.vx *= -1;
-      if (this.y < 0 || this.y > height) this.vy *= -1;
-    }
-    
-    draw() {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.8)'; // Color cian
-      ctx.fill();
-    }
-  }
-  
-  function init() {
-    resize();
+
+  function createParticles() {
+    const count = getMaxParticles();
     particles = [];
-    for (let i = 0; i < maxParticles; i++) {
-      particles.push(new Particle());
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.7,
+        vy: (Math.random() - 0.5) * 0.7,
+        r: Math.random() * 1.5 + 0.8
+      });
     }
   }
-  
+
   function animate() {
-    // Limpiar canvas en cada frame
     ctx.clearRect(0, 0, width, height);
-    
-    for (let i = 0; i < particles.length; i++) {
-      // Dibujar conexiones entre nodos
-      for (let j = i + 1; j < particles.length; j++) {
-        const dx = particles[i].x - particles[j].x;
-        const dy = particles[i].y - particles[j].y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        
-        if (dist < connectionDistance) {
-          ctx.beginPath();
-          ctx.moveTo(particles[i].x, particles[i].y);
-          ctx.lineTo(particles[j].x, particles[j].y);
-          // Opacidad basada en la distancia
-          ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - dist / connectionDistance) * 0.4})`;
-          ctx.lineWidth = 0.6;
-          ctx.stroke();
+
+    // Agrupar líneas de conexión por nivel de opacidad (4 strokes en vez de 150+)
+    const buckets = [[], [], [], []];
+    const mouseLines = [];
+    const len = particles.length;
+
+    for (let i = 0; i < len; i++) {
+      const pi = particles[i];
+      for (let j = i + 1; j < len; j++) {
+        const pj = particles[j];
+        const dx = pi.x - pj.x;
+        const dy = pi.y - pj.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < connDistSq) {
+          const dist = Math.sqrt(dSq);
+          const ratio = 1 - dist / connectionDistance;
+          const b = Math.min(BUCKETS - 1, Math.floor(ratio * BUCKETS));
+          buckets[b].push(pi.x, pi.y, pj.x, pj.y);
         }
       }
-      
-      // Conexiones dinámicas hacia el cursor del mouse
+
       if (mouse.x !== null) {
-        const dx = particles[i].x - mouse.x;
-        const dy = particles[i].y - mouse.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        
-        if (dist < mouseConnectionDistance) {
-          ctx.beginPath();
-          ctx.moveTo(particles[i].x, particles[i].y);
-          ctx.lineTo(mouse.x, mouse.y);
-          // Línea más fuerte y con tono violeta al interactuar
-          ctx.strokeStyle = `rgba(129, 140, 248, ${(1 - dist / mouseConnectionDistance) * 0.8})`;
-          ctx.lineWidth = 1;
-          ctx.stroke();
+        const dx = pi.x - mouse.x;
+        const dy = pi.y - mouse.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < mouseDistSq) {
+          mouseLines.push(pi.x, pi.y, 1 - Math.sqrt(dSq) / mouseConnectionDistance);
         }
       }
-      
-      particles[i].update();
-      particles[i].draw();
+
+      pi.x += pi.vx;
+      pi.y += pi.vy;
+      if (pi.x < 0 || pi.x > width) pi.vx *= -1;
+      if (pi.y < 0 || pi.y > height) pi.vy *= -1;
     }
+
+    ctx.lineWidth = 0.6;
+    for (let b = 0; b < BUCKETS; b++) {
+      const pts = buckets[b];
+      if (!pts.length) continue;
+      ctx.strokeStyle = `rgba(56, 189, 248, ${((b + 0.5) / BUCKETS * 0.4).toFixed(2)})`;
+      ctx.beginPath();
+      for (let k = 0; k < pts.length; k += 4) {
+        ctx.moveTo(pts[k], pts[k + 1]);
+        ctx.lineTo(pts[k + 2], pts[k + 3]);
+      }
+      ctx.stroke();
+    }
+
+    if (mouseLines.length) {
+      ctx.lineWidth = 1;
+      for (let k = 0; k < mouseLines.length; k += 3) {
+        ctx.strokeStyle = `rgba(129, 140, 248, ${(mouseLines[k + 2] * 0.8).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(mouseLines[k], mouseLines[k + 1]);
+        ctx.lineTo(mouse.x, mouse.y);
+        ctx.stroke();
+      }
+    }
+
+    // Dibujar todos los nodos en un único fill()
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.82)';
+    ctx.beginPath();
+    for (let i = 0; i < len; i++) {
+      const p = particles[i];
+      ctx.moveTo(p.x + p.r, p.y);
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
   }
 
   let isVisible = true;
   let animId = null;
 
+  function stopLoop() {
+    if (animId !== null) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
+  }
+
+  function startLoop() {
+    if (reducedMotion || document.hidden || !isVisible || animId !== null) return;
+    animId = requestAnimationFrame(loop);
+  }
+
   function loop() {
-    if (!isVisible) return;
-    animate();
+    animId = null;
+    if (!isVisible || document.hidden) return;
+    if (!f97Scrolling()) animate();
     animId = requestAnimationFrame(loop);
   }
 
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var wasVisible = isVisible;
-        isVisible = entry.isIntersecting;
-        if (!wasVisible && isVisible) {
-          cancelAnimationFrame(animId);
-          animId = requestAnimationFrame(loop);
-        }
-      });
+      isVisible = entries[0].isIntersecting;
+      if (isVisible) startLoop();
+      else stopLoop();
     }, { threshold: 0.05 });
     observer.observe(canvas);
   }
 
-  canvas.addEventListener('mousemove', function(e) {
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopLoop();
+    else startLoop();
+  });
+
+  let resizeTimer;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      resize();
+      createParticles();
+      if (reducedMotion) animate();
+    }, 150);
+  });
+
+  canvas.addEventListener('mousemove', function (e) {
     const rect = canvas.getBoundingClientRect();
     mouse.x = e.clientX - rect.left;
     mouse.y = e.clientY - rect.top;
   });
 
-  canvas.addEventListener('mouseleave', function() {
+  canvas.addEventListener('mouseleave', function () {
     mouse.x = null;
     mouse.y = null;
   });
 
-  // Iniciar al cargar (pequeño retraso para asegurar dimensiones correctas)
-  setTimeout(() => {
-    init();
-    loop();
-  }, 50);
+  setTimeout(function () {
+    resize();
+    createParticles();
+    if (reducedMotion) animate();
+    else startLoop();
+  }, 40);
 })();
 
 /* =========================================================
-   5. Estrellas de fondo para sección Servicios
+   5. Estrellas de fondo para sección Servicios (sprites cacheados)
    ========================================================= */
 (function () {
   const canvas = document.getElementById('serviciosStars');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  let W, H, stars = [];
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, stars = [];
 
-  // Dibuja una estrella de 4 puntas centrada en (cx, cy)
-  function drawStar(cx, cy, outerR, opacity, blur) {
+  // Pre-renderizar sprites de estrella una sola vez (evita shadowBlur y trigonometría por frame)
+  function makeStarSprite(withGlow) {
+    const size = withGlow ? 36 : 18;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const half = size / 2;
+
+    if (withGlow) {
+      const grad = g.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, 'rgba(56,189,248,0.65)');
+      grad.addColorStop(0.45, 'rgba(56,189,248,0.18)');
+      grad.addColorStop(1, 'rgba(56,189,248,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+    }
+
+    const outerR = withGlow ? half * 0.65 : half * 0.85;
     const innerR = outerR * 0.25;
-    const points = 4;
-    ctx.save();
-    if (blur > 0) {
-      ctx.shadowBlur = blur;
-      ctx.shadowColor = `rgba(56,189,248,${opacity})`;
-    }
-    ctx.beginPath();
-    for (let i = 0; i < points * 2; i++) {
-      const angle = (i * Math.PI) / points - Math.PI / 2;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4 - Math.PI / 2;
       const r = i % 2 === 0 ? outerR : innerR;
-      const x = cx + Math.cos(angle) * r;
-      const y = cy + Math.sin(angle) * r;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      const x = half + Math.cos(angle) * r;
+      const y = half + Math.sin(angle) * r;
+      i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
     }
-    ctx.closePath();
-    ctx.fillStyle = `rgba(56,189,248,${opacity})`;
-    ctx.fill();
-    ctx.restore();
+    g.closePath();
+    g.fillStyle = '#38bdf8';
+    g.fill();
+    return c;
   }
+
+  const spritePlain = makeStarSprite(false);
+  const spriteGlow = makeStarSprite(true);
 
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
     canvas.style.width = rect.width + 'px';
     canvas.style.height = rect.height + 'px';
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     W = rect.width;
     H = rect.height;
   }
 
   function spawnStars() {
     stars = [];
-    // Más densas en los extremos, más escasas en el centro (donde va el contenido)
-    const count = Math.floor((W * H) / 6000);
+    const maxStars = window.innerWidth < 768 ? 75 : 130;
+    const count = Math.min(maxStars, Math.floor((W * H) / 8500));
     for (let i = 0; i < count; i++) {
+      const hasGlow = Math.random() < 0.16;
+      const r = Math.random() < 0.85 ? Math.random() * 1.5 + 0.4 : Math.random() * 3.5 + 1.5;
+      const size = r * (hasGlow ? 4.6 : 2.6);
       stars.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        // Tamaño variado: mayoría pequeñas, pocas grandes
-        r: Math.random() < 0.85 ? Math.random() * 1.5 + 0.4 : Math.random() * 3.5 + 1.5,
-        baseOpacity: Math.random() * 0.35 + 0.05,
-        // Cada estrella tiene su propia fase y velocidad de parpadeo
+        x: Math.random() * W - size / 2,
+        y: Math.random() * H - size / 2,
+        size: size,
+        baseOpacity: Math.random() * 0.35 + 0.06,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.003 + Math.random() * 0.008,
-        blur: Math.random() < 0.15 ? Math.random() * 6 + 2 : 0, // Sólo ~15% con halo
+        speed: 0.006 + Math.random() * 0.014,
+        sprite: hasGlow ? spriteGlow : spritePlain
       });
     }
   }
 
   let frame = 0;
-  let isVisible = true;
+  let lastDraw = 0;
+  let isVisible = false;
   let animId = null;
 
   function render() {
     ctx.clearRect(0, 0, W, H);
     frame++;
-    stars.forEach(s => {
-      // Parpadeo suave con seno de baja frecuencia
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
       const twinkle = Math.sin(s.phase + frame * s.speed);
-      const opacity = s.baseOpacity + twinkle * s.baseOpacity * 0.5;
-      drawStar(s.x, s.y, s.r, Math.max(0, opacity), s.blur);
-    });
+      const opacity = Math.max(0, s.baseOpacity + twinkle * s.baseOpacity * 0.5);
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(s.sprite, s.x, s.y, s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
   }
 
-  function loop() {
-    if (!isVisible) return;
-    render();
+  function stopLoop() {
+    if (animId !== null) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
+  }
+
+  function startLoop() {
+    if (reducedMotion || document.hidden || !isVisible || animId !== null) return;
+    animId = requestAnimationFrame(loop);
+  }
+
+  function loop(now) {
+    animId = null;
+    if (!isVisible || document.hidden) return;
+    if (now - lastDraw >= 32 && !f97Scrolling()) { // ~30fps: parpadeo idéntico con la mitad de CPU
+      lastDraw = now;
+      render();
+    }
     animId = requestAnimationFrame(loop);
   }
 
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var wasVisible = isVisible;
-        isVisible = entry.isIntersecting;
-        if (!wasVisible && isVisible) {
-          cancelAnimationFrame(animId);
-          animId = requestAnimationFrame(loop);
-        }
-      });
-    }, { threshold: 0.05 });
+      isVisible = entries[0].isIntersecting;
+      if (isVisible) startLoop();
+      else stopLoop();
+    }, { threshold: 0.02 });
     observer.observe(canvas);
+  } else {
+    isVisible = true;
   }
 
-  function init() {
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopLoop();
+    else startLoop();
+  });
+
+  let resizeTimer;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      resize();
+      spawnStars();
+      if (reducedMotion || isVisible) render();
+    }, 150);
+  });
+
+  setTimeout(function () {
     resize();
     spawnStars();
-    loop();
-  }
-
-  window.addEventListener('resize', () => { resize(); spawnStars(); });
-  // Esperar a que la sección esté pintada
-  setTimeout(init, 80);
+    render();
+    startLoop();
+  }, 60);
 })();
 
 /* =========================================================
-   6. Campo de estrellas / constelaciones (hero + navbar)
+   6. Campo de estrellas / constelaciones (hero + navbar + sky)
    ========================================================= */
 (function () {
   var STAR = 'rgba(226,240,255,';
   var LINE = 'rgba(56,189,248,';
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var LINK_BUCKETS = 4;
+  var STAR_BUCKETS = 4;
 
-  function Field(canvas, host, density, baseLink) {
+  function Field(canvas, host, density, baseLink, maxStars) {
     this.canvas = canvas;
     this.host = host;
     this.density = density;
     this.baseLink = baseLink;
+    this.maxStars = maxStars || 85;
     this.stars = [];
+    this.visible = true;
     this.mouse = { x: -9999, y: -9999, in: false };
     var self = this;
+
     host.addEventListener('pointermove', function (e) {
       var r = self.canvas.getBoundingClientRect();
       self.mouse = { x: e.clientX - r.left, y: e.clientY - r.top, in: true };
-    });
+    }, { passive: true });
     host.addEventListener('pointerleave', function () {
       self.mouse = { x: -9999, y: -9999, in: false };
     });
+
     this.size();
-    if (window.ResizeObserver) new ResizeObserver(function () { self.size(); }).observe(host);
-    window.addEventListener('resize', function () { self.size(); });
+    var resizeTimer;
+    var onResize = function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        self.size();
+        self.draw(performance.now() / 1000);
+      }, 150);
+    };
+    if (window.ResizeObserver) new ResizeObserver(onResize).observe(host);
+    window.addEventListener('resize', onResize);
   }
 
   Field.prototype.size = function () {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     var r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     this.canvas.width = Math.round(r.width * dpr);
@@ -470,7 +588,8 @@ document.addEventListener('DOMContentLoaded', function () {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.w = r.width;
     this.h = r.height;
-    var n = Math.max(18, Math.round((r.width * r.height) / this.density));
+    var scale = window.innerWidth < 768 ? 1.5 : 1;
+    var n = Math.min(this.maxStars, Math.max(16, Math.round((r.width * r.height) / (this.density * scale))));
     this.stars = [];
     for (var i = 0; i < n; i++) {
       this.stars.push({
@@ -488,29 +607,49 @@ document.addEventListener('DOMContentLoaded', function () {
   };
 
   Field.prototype.links = function (pts, max, gain, R) {
-    if (gain <= 0) return;
+    if (gain <= 0 || pts.length < 2) return;
     var ctx = this.ctx;
+    var maxSq = max * max;
+    var buckets = [[], [], [], []];
+
     for (var i = 0; i < pts.length; i++) {
+      var pi = pts[i];
       for (var j = i + 1; j < pts.length; j++) {
-        var dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
-        var d = Math.sqrt(dx * dx + dy * dy);
-        if (d >= max) continue;
-        var prox = (pts[i].d != null) ? 1 - Math.max(pts[i].d, pts[j].d) / R : 1;
-        var a = (1 - d / max) * gain * prox;
-        if (a <= 0.01) continue;
-        ctx.strokeStyle = LINE + a.toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.moveTo(pts[i].x, pts[i].y);
-        ctx.lineTo(pts[j].x, pts[j].y);
-        ctx.stroke();
+        var pj = pts[j];
+        var dx = pi.x - pj.x, dy = pi.y - pj.y;
+        var dSq = dx * dx + dy * dy;
+        if (dSq >= maxSq) continue;
+        var d = Math.sqrt(dSq);
+        var prox = (pi.d != null) ? 1 - Math.max(pi.d, pj.d) / R : 1;
+        var ratio = (1 - d / max) * prox;
+        if (ratio * gain <= 0.015) continue;
+        var b = Math.min(LINK_BUCKETS - 1, Math.floor(ratio * LINK_BUCKETS));
+        buckets[b].push(pi.x, pi.y, pj.x, pj.y);
       }
+    }
+
+    ctx.lineWidth = 1;
+    for (var b = 0; b < LINK_BUCKETS; b++) {
+      var arr = buckets[b];
+      if (!arr.length) continue;
+      var alpha = ((b + 0.5) / LINK_BUCKETS * gain).toFixed(2);
+      ctx.strokeStyle = LINE + alpha + ')';
+      ctx.beginPath();
+      for (var k = 0; k < arr.length; k += 4) {
+        ctx.moveTo(arr[k], arr[k + 1]);
+        ctx.lineTo(arr[k + 2], arr[k + 3]);
+      }
+      ctx.stroke();
     }
   };
 
   Field.prototype.draw = function (time) {
     if (!this.ctx) { this.size(); if (!this.ctx) return; }
     var ctx = this.ctx, w = this.w, h = this.h, m = this.mouse;
-    var R = h < 160 ? 150 : 210, pts = [], near = [];
+    var R = h < 160 ? 150 : 210, Rsq = R * R;
+    var pts = [], near = [];
+    var starBuckets = [[], [], [], []];
+
     ctx.clearRect(0, 0, w, h);
     for (var k = 0; k < this.stars.length; k++) {
       var st = this.stars[k];
@@ -523,8 +662,9 @@ document.addEventListener('DOMContentLoaded', function () {
         tx = ((m.x - w / 2) / w) * 26 * st.depth;
         ty = ((m.y - h / 2) / h) * 26 * st.depth;
         var dx = st.x + tx - m.x, dy = st.y + ty - m.y;
-        var d = Math.sqrt(dx * dx + dy * dy);
-        if (d < R && d > 0.001) {
+        var dSq = dx * dx + dy * dy;
+        if (dSq < Rsq && dSq > 0.0001) {
+          var d = Math.sqrt(dSq);
           var push = (1 - d / R) * 34 * st.depth;
           tx += (dx / d) * push;
           ty += (dy / d) * push;
@@ -536,49 +676,110 @@ document.addEventListener('DOMContentLoaded', function () {
       var a = 0.28 + 0.55 * (0.5 + 0.5 * Math.sin(time * st.sp + st.ph));
       if (m.in) {
         var dmx = x - m.x, dmy = y - m.y;
-        var dm = Math.sqrt(dmx * dmx + dmy * dmy);
-        if (dm < R) {
+        var dmSq = dmx * dmx + dmy * dmy;
+        if (dmSq < Rsq) {
+          var dm = Math.sqrt(dmSq);
           a = Math.min(1, a + (1 - dm / R) * 0.6);
           near.push({ x: x, y: y, d: dm });
         }
       }
       pts.push({ x: x, y: y });
+      var sb = Math.min(STAR_BUCKETS - 1, Math.floor(a * STAR_BUCKETS));
+      starBuckets[sb].push(x, y, st.r);
+    }
+
+    for (var b = 0; b < STAR_BUCKETS; b++) {
+      var arr = starBuckets[b];
+      if (!arr.length) continue;
+      ctx.fillStyle = STAR + ((b + 0.6) / STAR_BUCKETS).toFixed(2) + ')';
       ctx.beginPath();
-      ctx.fillStyle = STAR + a.toFixed(3) + ')';
-      ctx.arc(x, y, st.r, 0, Math.PI * 2);
+      for (var i = 0; i < arr.length; i += 3) {
+        ctx.moveTo(arr[i] + arr[i + 2], arr[i + 1]);
+        ctx.arc(arr[i], arr[i + 1], arr[i + 2], 0, Math.PI * 2);
+      }
       ctx.fill();
     }
-    ctx.lineWidth = 1;
+
     this.links(pts, 105, this.baseLink, R);
     if (near.length) this.links(near, 110, 0.5, R);
   };
 
   var heroCanvas = document.getElementById('heroStars');
   var navCanvas = document.getElementById('navStars');
+  var skyCanvas = document.getElementById('skyStars');
   var hero = heroCanvas && heroCanvas.parentElement;
   var navInner = navCanvas && navCanvas.parentElement;
-  var heroField = heroCanvas ? new Field(heroCanvas, hero, 9000, 0.1) : null;
-  var navField = navCanvas ? new Field(navCanvas, navInner, 6200, 0.14) : null;
+  var heroField = heroCanvas ? new Field(heroCanvas, hero, 11500, 0.1, 75) : null;
+  var navField = navCanvas ? new Field(navCanvas, navInner, 8000, 0.14, 30) : null;
+  var skyField = skyCanvas ? new Field(skyCanvas, skyCanvas.parentElement, 14500, 0.1, 85) : null;
 
-  // Fondos animados de "Para quién trabajamos" y "Quiénes somos"
-  var sectionFields = [];
-  ['skyStars'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) sectionFields.push(new Field(el, el.parentElement, 11000, 0.1));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i];
+        if (heroField && entry.target === heroCanvas) heroField.visible = entry.isIntersecting;
+        if (skyField && entry.target === skyCanvas) skyField.visible = entry.isIntersecting;
+      }
+      startLoop();
+    }, { rootMargin: '150px 0px' });
+    if (heroCanvas) io.observe(heroCanvas);
+    if (skyCanvas) io.observe(skyCanvas);
+  }
+
+  if (reducedMotion) {
+    if (heroField) heroField.draw(0);
+    if (navField) navField.draw(0);
+    if (skyField) skyField.draw(0);
+    return;
+  }
+
+  var animId = null;
+  var lastDraw = 0;
+  var lastFrame = 0, paused = 0; // tiempo en pausa, para retomar el brillo sin saltos
+
+  // Primer cuadro de cada fondo, así no aparecen vacíos si se llega scrolleando
+  [heroField, navField, skyField].forEach(function (f) { if (f) f.draw(0); });
+
+  function stopLoop() {
+    if (animId !== null) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
+  }
+
+  function hasActiveWork() {
+    var navActive = navField && parseFloat(navCanvas.style.opacity || 0) > 0.01;
+    var heroActive = heroField && heroField.visible;
+    var skyActive = skyField && skyField.visible;
+    return navActive || heroActive || skyActive;
+  }
+
+  function startLoop() {
+    if (document.hidden || animId !== null || !hasActiveWork()) return;
+    animId = requestAnimationFrame(frame);
+  }
+
+  function frame(t) {
+    animId = null;
+    if (document.hidden || !hasActiveWork()) return;
+    if (f97Scrolling()) paused += Math.min(t - lastFrame, 100);
+    lastFrame = t;
+    var minInterval = window.innerWidth < 768 ? 32 : 16;
+    if (t - lastDraw >= minInterval && !f97Scrolling()) {
+      lastDraw = t;
+      var time = (t - paused) / 1000;
+      if (heroField && heroField.visible) heroField.draw(time);
+      if (navField && parseFloat(navCanvas.style.opacity || 0) > 0.01) navField.draw(time);
+      if (skyField && skyField.visible) skyField.draw(time);
+    }
+    animId = requestAnimationFrame(frame);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopLoop();
+    else startLoop();
   });
 
-  (function frame(t) {
-    requestAnimationFrame(frame);
-    var time = t / 1000;
-    if (heroField) {
-      var hr = heroCanvas.getBoundingClientRect();
-      if (hr.bottom > -100 && hr.top < window.innerHeight + 100) heroField.draw(time);
-    }
-    if (navField && parseFloat(navCanvas.style.opacity || 0) > 0.01) navField.draw(time);
-    for (var i = 0; i < sectionFields.length; i++) {
-      var f = sectionFields[i];
-      var r = f.canvas.getBoundingClientRect();
-      if (r.bottom > -200 && r.top < window.innerHeight + 200) f.draw(time);
-    }
-  })(0);
+  window.addEventListener('scroll', startLoop, { passive: true });
+  startLoop();
 })();
